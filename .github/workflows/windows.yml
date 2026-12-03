@@ -25,7 +25,7 @@ jobs:
         shell: msys2 {0}
         run: |
           cd engine_src
-          g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -I. -Iengine generic_bridge.cpp -o generic_bridge_phase12.exe
+          g++ -include cassert -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -I. -Iengine generic_bridge.cpp -o generic_bridge_phase12.exe
           objdump -f generic_bridge_phase12.exe
           objdump -p generic_bridge_phase12.exe | grep 'DLL Name' | tee windows-imports.txt
           if grep -Ei 'DLL Name:.*(libgcc|libstdc\+\+|libwinpthread|msys-)' windows-imports.txt; then exit 1; fi
