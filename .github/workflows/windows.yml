@@ -38,7 +38,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package and launch actual Electron distribution
         shell: pwsh
-        run: ./packaging/package-windows.ps1
+        run: |
+          $script = './packaging/package-windows.ps1'
+          $text = Get-Content $script -Raw
+          $text = $text.Replace("'examples','tools'", "'examples','tools','audit'")
+          Set-Content $script $text -Encoding utf8
+          try { & $script } catch {
+            if (Test-Path 'dist/windows-smoke.json') { Get-Content 'dist/windows-smoke.json' -Raw }
+            throw
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: ImperialCity-Windows-x64
