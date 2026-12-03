@@ -1,0 +1,50 @@
+name: Build Imperial City Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract uploaded source archive
+        shell: pwsh
+        run: Expand-Archive imperial_city_Phase12B_source.zip -DestinationPath . -Force
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Compile native x64 engine
+        shell: msys2 {0}
+        run: |
+          cd engine_src
+          g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -I. -Iengine generic_bridge.cpp -o generic_bridge_phase12.exe
+          objdump -f generic_bridge_phase12.exe
+          objdump -p generic_bridge_phase12.exe | grep 'DLL Name' | tee windows-imports.txt
+          if grep -Ei 'DLL Name:.*(libgcc|libstdc\+\+|libwinpthread|msys-)' windows-imports.txt; then exit 1; fi
+      - name: Native Windows acceptance checks
+        shell: pwsh
+        run: |
+          node desktop_phase12/test_phase12a.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node packaging/test-shell.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package and launch actual Electron distribution
+        shell: pwsh
+        run: ./packaging/package-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImperialCity-Windows-x64
+          path: |
+            dist/ImperialCity-Windows-x64.zip
+            dist/windows-SHA256SUMS.txt
+            dist/windows-smoke.json
+            engine_src/windows-imports.txt
+          if-no-files-found: error
